@@ -1,0 +1,24 @@
+{
+  "name": "sun-fern-shop",
+  "private": true,
+  "description": "Shop website: Angular + NgRx client, Node/Express + MongoDB server",
+  "scripts": {
+    "setup": "npm install && npm --prefix server install && npm --prefix client install",
+    "dev": "concurrently -k -n api,web -c blue,green \"npm --prefix server run dev\" \"npm --prefix client start\"",
+    "build": "npm --prefix client run build && npm --prefix server run build",
+    "start": "npm --prefix server start",
+    "seed": "npm --prefix server run seed",
+    "seed:reset": "npm --prefix server run seed:reset",
+    "images": "npm --prefix server run images",
+    "create-user": "npm --prefix server run create-user --",
+    "test:api": "node tests/api-smoke.mjs http://localhost:3000",
+    "test:e2e": "node tests/e2e.mjs http://localhost:4200 tests/screenshots"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "devDependencies": {
+    "concurrently": "^10.1.0",
+    "playwright-core": "^1.66.1"
+  }
+}

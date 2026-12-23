@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.angular/
+*.log
+
+# Secrets and local data
+.env
+server/.data/
+server/media/uploads/
+
+# Editor / OS
+.DS_Store
+Thumbs.db
+
+# Test output
+tests/screenshots/
