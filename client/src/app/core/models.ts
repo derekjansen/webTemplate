@@ -27,7 +27,8 @@ export interface OpeningHours {
   close: string | null;
 }
 
-export interface SiteInfo {
+/** Shop details the owner edits in the dashboard (Shop settings). */
+export interface ShopSettings {
   name: string;
   tagline: string;
   about: string;
@@ -38,8 +39,12 @@ export interface SiteInfo {
   hours: OpeningHours[];
   pickupNote: string;
   paymentNote: string;
-  categories: Category[];
+  /** Optional customer emails on status changes. Only sent to the dashboard, not the public site. */
+  notifications: { orderReady: boolean; orderCancelled: boolean };
 }
+
+/** What the public site gets: shop details (minus dashboard-only switches) plus the category list. */
+export type SiteInfo = Omit<ShopSettings, 'notifications'> & { categories: Category[] };
 
 export interface CartItem {
   productId: string;
@@ -125,7 +130,7 @@ export interface Order extends OrderRow {
   paymentStatus: 'unpaid' | 'paid';
   customerNotes: string;
   staffNotes: string;
-  statusHistory: { status: OrderStatus; at: string; by: string; note: string }[];
+  statusHistory: { status: OrderStatus; at: string; by: string; note: string; customerEmailed?: boolean }[];
 }
 
 export type Role = 'admin' | 'employee';

@@ -55,6 +55,8 @@ const orderSchema = new Schema(
           at: { type: Date, default: Date.now },
           by: { type: String, default: 'customer' },
           note: { type: String, default: '' },
+          /** True when this change sent the customer an email (see Shop settings → notifications). */
+          customerEmailed: { type: Boolean, default: false },
         },
       ],
       default: [],

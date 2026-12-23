@@ -1,18 +1,20 @@
 import { Router } from 'express';
 import mongoose from 'mongoose';
-import { shop } from '../config/shop.js';
 import { HttpError } from '../middleware/errors.js';
 import { orderLimiter } from '../middleware/rateLimits.js';
 import { validateBody } from '../middleware/validate.js';
 import { CATEGORIES, CATEGORY_SLUGS, ProductModel } from '../models/Product.js';
 import { createOrderRequest } from '../services/orderService.js';
+import { getShopSettings } from '../services/settings.js';
 import { orderRequestSchema } from './schemas.js';
 
 export const publicRouter = Router();
 
-const PUBLIC_FIELDS = 'name slug category description price images stock sizes featured';
+const PUBLIC_FIELDS = 'name slug category description price images stock sizes featured createdAt';
 
-publicRouter.get('/site', (_req, res) => {
+publicRouter.get('/site', async (_req, res) => {
+  // Notification switches are dashboard-only.
+  const { notifications: _notifications, ...shop } = await getShopSettings();
   res.json({ ...shop, categories: CATEGORIES });
 });
 

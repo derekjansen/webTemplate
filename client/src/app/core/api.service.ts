@@ -9,6 +9,7 @@ import type {
   OrderStatus,
   Product,
   ProductInput,
+  ShopSettings,
   SiteInfo,
   StaffUser,
 } from './models';
@@ -76,6 +77,12 @@ export class ApiService {
     const form = new FormData();
     for (const f of files) form.append('images', f);
     return this.http.post<{ urls: string[] }>('/api/admin/uploads', form);
+  }
+  shopSettings() {
+    return this.http.get<ShopSettings>('/api/admin/settings');
+  }
+  saveShopSettings(settings: ShopSettings) {
+    return this.http.put<ShopSettings>('/api/admin/settings', settings);
   }
 }
 

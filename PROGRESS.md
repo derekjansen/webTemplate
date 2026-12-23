@@ -156,3 +156,32 @@ Before each new step, check `REVIEW.md` (if it exists) and address anything unre
 - `GET /api/products/fern-frond-tee`: its 3 images are back
 
 **Open questions/assumptions:** none.
+
+## Step 6: Shop page search and sorting, shop settings in the dashboard, optional status emails
+
+**Goal (user request):** (3) sorting and filters on the shop page, and (4) editing shop info from the dashboard, since neither depends on the owner's answers. Also (1) customer emails on status changes, but as an option she can switch off.
+
+No REVIEW.md exists, so there was nothing to address first.
+
+**Changes:**
+- **Shop page** (`client/src/app/pages/shop.page.ts`): a search box (name, description, category and sizes; ignores case and accents, matches every word), sorting (Featured, Newest, Price low to high, Price high to low, Name), an "In stock only" box, a "Clear filters" link, and a "Nothing matches" empty state. Everything is stored in the URL (`?category=&q=&sort=&instock=1`). The category chips now keep the other filters. Search updates instantly, and the URL catches up 300 ms after typing stops, replacing the history entry so typing doesn't fill the back button. Filtering happens in the browser because the whole catalog is already loaded. `createdAt` was added to the public product fields for "Newest".
+- **Shop settings:**
+  - Server: new `Setting` model (key/value), `services/settings.ts` (an in-memory cache with the defaults merged in, so fields added later get default values), `shopSettingsSchema` (strict; http(s) links only, so no `javascript:`; times like `9:00 AM`; each day needs both times or neither; Monday to Sunday in order), `GET /api/admin/settings` for any staff member, and `PUT /api/admin/settings` for admins only. `/api/site` now reads from settings and leaves out the notification switches. `config/shop.ts` now only holds the defaults, plus `formatAddress`/`formatHours` helpers.
+  - Client: `admin/settings.page.ts` (reactive form, native time inputs converted to and from "9:00 AM", a "Closed" checkbox for each day, read-only for employees, Save disabled until something changes), NgRx actions and effects in `admin.state.ts`, and a reload of the public site info after saving so the header, footer and home page update straight away. Added the route and the sidebar link.
+  - Public pages now hide a blank phone, email, Instagram or Facebook link, and show address line 2 on the home page.
+- **Optional customer status emails:** `orderReadyEmail` (items, address, weekly hours) and `orderCancelledEmail` (never includes staff notes). Both are sent from `changeOrderStatus` only when switched on in settings (both default to on). Each history entry stores `customerEmailed`, and the order detail page shows "✉ customer emailed". The email templates now take the live settings instead of importing constants, and skip the phone line when there's no phone number. The confirmation page now says "We'll let you know when it's ready", since the email can be turned off.
+- **Fixes along the way:**
+  - The order emails after checkout were started with `void` from an async function that now reads the DB, so a failure there would have been an unhandled rejection. Added `.catch`.
+  - The sort dropdown showed "Featured" when the page was opened from a link with `?sort=name`. The `[value]` on the `<select>` was applied before its options existed; it now uses `[selected]` on each option. The new E2E check caught this.
+  - The E2E mobile-menu check was flaky (it ran before zoneless change detection had updated the page). It now waits for the selector.
+
+**Tests:**
+- `npx tsc --noEmit` (server): OK. `ng build`: OK with no warnings (settings page chunk 10.9 kB raw / 3.5 kB transfer).
+- `npm run test:api`: **65 passed, 0 failed** (16 new). The new checks cover: site info has no notification switches; login required to save; `javascript:` link, bad time, half-closed day and unknown field are all rejected; the new name shows on the public site; with the ready email off there's no email and history says `customerEmailed:false`; with the cancel email on, an email is sent that uses the new shop name and doesn't contain the staff note; with the ready email on, the email has the hours and the customer's name is escaped; settings are restored at the end. (A `$where` key gets stripped by the sanitizer before validation, so the test uses a plain unknown key.)
+- `npm run test:e2e`: **39 passed, 0 failed**, run twice (9 new): search, sort with search kept, in stock only, clear filters, filters restored from a link, 7 day rows, Save disabled until changed, tagline shows live on the home page, settings restored.
+- I looked at the screenshots `02b-shop-search.png` and `12b-settings.png`; both look right.
+
+**Open questions/assumptions:**
+- Both status emails are **on by default**. The owner can switch them off (now an owner question in TODO.md).
+- The settings cache is per process, which is fine for one server. If we ever run several instances, the cache needs a TTL.
+- Employee permissions for settings are enforced on the server (`requireRole('admin')`) but not tested, because the tests have no employee login (added to TODO).

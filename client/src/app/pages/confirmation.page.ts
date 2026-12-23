@@ -41,7 +41,7 @@ import { siteFeature } from '../state/site.state';
             <h3>What happens next?</h3>
             <ol>
               <li>We'll review your order and contact you to confirm it and arrange payment.</li>
-              <li>We'll email you when it's ready.</li>
+              <li>We'll let you know when it's ready.</li>
               <li>Pick it up at {{ address() }}.</li>
             </ol>
           </div>

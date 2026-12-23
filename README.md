@@ -49,14 +49,14 @@ client/                      Angular app
     state/                   NgRx: site, products, cart, checkout, auth, admin
     layout/                  Header, footer, public layout
     pages/                   Home, shop, product, cart, checkout, confirmation
-    admin/                   Login, dashboard, orders, order detail, products, product editor
+    admin/                   Login, dashboard, orders, order detail, products, product editor, shop settings
     shared/                  Product card, logo, money pipe
   src/styles.scss            Design tokens + shared styles (brand colors live here)
 server/
-  src/config/shop.ts         ← Shop name, address, hours, notes (PLACEHOLDERS)
-  src/models/                Product, Order, User
+  src/config/shop.ts         Starting shop details (PLACEHOLDERS); the live ones are edited in the dashboard
+  src/models/                Product, Order, User, Setting
   src/routes/                public.ts, auth.ts, admin.ts, schemas.ts (input validation)
-  src/services/              Order logic, email + templates
+  src/services/              Order logic, shop settings, email + templates
   src/seed/                  Placeholder catalog + image generator
   media/products/            Placeholder product images (generated SVGs)
   media/uploads/             Images uploaded from the dashboard (git-ignored)
@@ -68,6 +68,12 @@ tests/                       API smoke test + browser end-to-end test
 **Ordering:** The cart is stored in NgRx and saved to `localStorage`. At checkout the server **re-prices everything from the database** (the browser's prices are never trusted), reserves stock atomically, saves the order with a number like `SF-1001`, and sends two emails: a confirmation to the customer and an alert to `ORDER_ALERT_EMAILS`. No payment is taken yet.
 
 **Order statuses:** `New → In progress → Ready for pick-up → Picked up`, or `Cancelled` from any open status (which puts the items back in stock). Every change is kept in the order's history with who made it and an optional note. The dashboard shows a badge and banner for new orders and checks every minute.
+
+**Shop settings:** The owner edits the shop name, tagline, about text, address, phone, email, social links, opening hours and the pick-up/payment notes at **Dashboard → Shop settings**. They're stored in MongoDB (the `settings` collection) and used by the website and the emails right away. `server/src/config/shop.ts` only holds the starting values. Only the owner/admin can save; employees can view.
+
+**Customer status emails (optional):** Also in Shop settings. When on, the customer gets an email when their order is marked *Ready for pick-up* (with address and hours) and/or when it's *Cancelled* (staff notes are never included). Both are on by default. The order's history shows "✉ customer emailed" when one was sent.
+
+**Shop page:** Search, sorting (featured, newest, price, name) and an in-stock-only filter, all done in the browser and kept in the URL (`/shop?category=clothing&q=fern&sort=price-asc&instock=1`), so links and the back button work.
 
 **Roles:** `admin` (owner) can do everything. `employee` can manage orders and edit products but can't delete products.
 

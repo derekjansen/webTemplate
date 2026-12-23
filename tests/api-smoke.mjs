@@ -1,5 +1,6 @@
 // API smoke test. Start the server first (npm run dev), then: npm run test:api
 // NOTE: creates real orders and products in the dev database (it cleans up the products).
+import fs from 'node:fs';
 const BASE = process.argv[2] || 'http://localhost:3000';
 let pass = 0, fail = 0;
 const check = (name, cond, extra = '') => {
@@ -18,6 +19,7 @@ async function call(method, path, body, cookie) {
 
 const site = await call('GET', '/api/site');
 check('GET /api/site', site.status === 200 && site.data.name && site.data.categories.length === 4);
+check('site info hides notification switches', site.data.notifications === undefined);
 
 const all = await call('GET', '/api/products');
 check('GET /api/products returns 30', all.status === 200 && all.data.length === 30, `got ${all.data?.length}`);
@@ -119,6 +121,52 @@ const up2d = await up2.json();
 check('png upload ok, safe name', up2.status === 201 && /^\/media\/uploads\/[a-f0-9]{24}\.png$/.test(up2d.urls[0]), JSON.stringify(up2d));
 check('uploaded file served', (await fetch(BASE + up2d.urls[0])).status === 200);
 check('delete product', (await call('DELETE', `/api/admin/products/${created.data._id}`, null, cookie)).status === 204);
+// --- Shop settings + optional status emails ---
+const outboxDir = new URL('../server/.data/outbox/', import.meta.url);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Newest outbox email to this address that mentions the text, or null. */
+async function findEmail(to, text) {
+  await sleep(800); // emails are sent after the response
+  const files = fs.readdirSync(outboxDir).filter((n) => n.endsWith(`_${to}.html`)).sort().reverse().slice(0, 5);
+  return files.map((n) => fs.readFileSync(new URL(n, outboxDir), 'utf8')).find((html) => html.includes(text)) ?? null;
+}
+
+const original = (await call('GET', '/api/admin/settings', null, cookie)).data;
+check('GET settings', original?.name && original.hours?.length === 7 && typeof original.notifications?.orderReady === 'boolean');
+check('settings PUT needs login', (await call('PUT', '/api/admin/settings', original)).status === 401);
+check('settings: javascript: link rejected', (await call('PUT', '/api/admin/settings', { ...original, social: { ...original.social, instagram: 'javascript:alert(1)' } }, cookie)).status === 400);
+check('settings: bad time rejected', (await call('PUT', '/api/admin/settings', { ...original, hours: original.hours.map((h, i) => (i === 1 ? { ...h, open: '25:00' } : h)) }, cookie)).status === 400);
+check('settings: half-closed day rejected', (await call('PUT', '/api/admin/settings', { ...original, hours: original.hours.map((h, i) => (i === 1 ? { ...h, close: null } : h)) }, cookie)).status === 400);
+check('settings: unknown field rejected', (await call('PUT', '/api/admin/settings', { ...original, isAdmin: true }, cookie)).status === 400);
+
+const changed = { ...original, name: 'Test Shop Name', phone: '', notifications: { orderReady: false, orderCancelled: true } };
+const saved = await call('PUT', '/api/admin/settings', changed, cookie);
+check('settings saved', saved.status === 200 && saved.data.name === 'Test Shop Name');
+check('public site shows new name', (await call('GET', '/api/site')).data.name === 'Test Shop Name');
+
+// Ready email switched OFF: no email, history says so.
+const o2 = await call('POST', '/api/orders', { ...goodOrder, items: [{ productId: tee._id, size: 'S', quantity: 1 }] });
+const o2Id = (await call('GET', '/api/admin/orders?status=new', null, cookie)).data.find((o) => o.orderNumber === o2.data.orderNumber)._id;
+const ready1 = await call('PATCH', `/api/admin/orders/${o2Id}/status`, { status: 'ready' }, cookie);
+check('ready with email off: not emailed', ready1.data?.statusHistory.at(-1).customerEmailed === false);
+check('ready with email off: nothing in outbox', (await findEmail('test@example.com', `${o2.data.orderNumber} is ready`)) === null);
+// Cancel email still ON.
+const cancel2 = await call('PATCH', `/api/admin/orders/${o2Id}/status`, { status: 'cancelled', note: 'secret staff note' }, cookie);
+check('cancel with email on: emailed', cancel2.data?.statusHistory.at(-1).customerEmailed === true);
+const cancelMail = await findEmail('test@example.com', `${o2.data.orderNumber} cancelled`);
+check('cancel email sent, uses new shop name, no staff note', !!cancelMail && cancelMail.includes('Test Shop Name') && !cancelMail.includes('secret staff note'));
+
+// Ready email switched ON.
+await call('PUT', '/api/admin/settings', { ...changed, notifications: { orderReady: true, orderCancelled: true } }, cookie);
+const o3 = await call('POST', '/api/orders', { ...goodOrder, items: [{ productId: tee._id, size: 'S', quantity: 1 }] });
+const o3Id = (await call('GET', '/api/admin/orders?status=new', null, cookie)).data.find((o) => o.orderNumber === o3.data.orderNumber)._id;
+const ready2 = await call('PATCH', `/api/admin/orders/${o3Id}/status`, { status: 'ready' }, cookie);
+check('ready with email on: emailed', ready2.data?.statusHistory.at(-1).customerEmailed === true);
+const readyMail = await findEmail('test@example.com', `${o3.data.orderNumber} is ready`);
+check('ready email has hours, escapes customer name', !!readyMail && readyMail.includes('Tuesday') && !readyMail.includes('<b>Customer'));
+await call('PATCH', `/api/admin/orders/${o3Id}/status`, { status: 'cancelled' }, cookie); // put the stock back
+
+check('settings restored', (await call('PUT', '/api/admin/settings', original, cookie)).data?.name === original.name);
 check('logout', (await call('POST', '/api/auth/logout', null, cookie)).status === 204);
 
 console.log(`\n${pass} passed, ${fail} failed`);

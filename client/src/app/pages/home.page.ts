@@ -91,11 +91,18 @@ import { siteFeature } from '../state/site.state';
             <h2>Come say hello</h2>
             <p class="address">
               {{ s.address.line1 }}<br />
-              {{ s.address.city }}, {{ s.address.state }} {{ s.address.zip }}
+              @if (s.address.line2) {
+                {{ s.address.line2 }}<br />
+              }
+              {{ s.address.city }}{{ s.address.city && (s.address.state || s.address.zip) ? ',' : '' }} {{ s.address.state }} {{ s.address.zip }}
             </p>
             <p>
-              <a [href]="'tel:' + s.phone">{{ s.phone }}</a><br />
-              <a [href]="'mailto:' + s.email">{{ s.email }}</a>
+              @if (s.phone) {
+                <a [href]="'tel:' + s.phone">{{ s.phone }}</a><br />
+              }
+              @if (s.email) {
+                <a [href]="'mailto:' + s.email">{{ s.email }}</a>
+              }
             </p>
             <a class="btn btn-primary" [href]="directionsUrl()" target="_blank" rel="noopener noreferrer">Get directions</a>
           </div>

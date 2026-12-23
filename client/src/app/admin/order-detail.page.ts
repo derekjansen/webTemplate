@@ -93,7 +93,7 @@ import { AdminActions, adminFeature } from '../state/admin.state';
               @for (h of history(); track $index) {
                 <li>
                   <span class="pill status-{{ h.status }}">{{ labels[h.status] }}</span>
-                  <small class="muted">{{ h.at | date: 'MMM d, h:mm a' }} · {{ h.by }}</small>
+                  <small class="muted">{{ h.at | date: 'MMM d, h:mm a' }} · {{ h.by }}@if (h.customerEmailed) { · ✉ customer emailed }</small>
                   @if (h.note) {
                     <p>{{ h.note }}</p>
                   }

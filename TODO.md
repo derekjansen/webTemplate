@@ -8,8 +8,8 @@ Tick items off as we go.
 ## ❓ Questions for the owner
 
 ### Business and branding
-- [ ] Shop name, logo, colors and any style she likes. *(Placeholder brand "Sun & Fern Print Co." is used everywhere for now: `server/src/config/shop.ts`, the logo in `client/src/app/shared/logo.ts` and `client/public/favicon.svg`, colors in `client/src/styles.scss`.)*
-- [ ] Real address, phone, email, shop hours and social links. *(All in `server/src/config/shop.ts`.)*
+- [ ] Shop name, logo, colors and any style she likes. *(Placeholder brand "Sun & Fern Print Co." is used everywhere for now. The name is editable in Dashboard → Shop settings; the logo is in in `client/src/app/shared/logo.ts` and `client/public/favicon.svg`, colors in `client/src/styles.scss`.)*
+- [ ] Real address, phone, email, shop hours and social links. *(She can enter these herself in Dashboard → Shop settings.)*
 - [ ] What is the 4th product category? *(Placeholder: "Home & Paper". Known so far: Clothing, Leather bags, Ornaments.)*
 - [ ] Does she already sell online (Etsy, Instagram, Facebook, Square)? Should we import from there?
 - [ ] Does she already track orders or inventory somewhere (Square POS, a spreadsheet, paper)? This decides whether our dashboard replaces it or connects to it.
@@ -22,6 +22,7 @@ Tick items off as we go.
 
 ### Orders and operations
 - [ ] Do the order statuses fit how she works? *(Currently: New → In progress → Ready for pick-up → Picked up, plus Cancelled.)*
+- [ ] Does she want the "ready for pick-up" and "cancelled" customer emails? *(Both on now; she can switch them off in Shop settings. If she turns off the ready email, update the pick-up note, which says "We will email you when your order is ready".)*
 - [ ] Will she have an employee? We need names and emails for their logins.
 - [ ] Return/refund policy, and anything else she wants customers to know.
 
@@ -46,7 +47,8 @@ Tick items off as we go.
 - [ ] Combine separate listings into one product with options (e.g. one bag with color choices).
 - [ ] Inventory per size or option. *(Stock is per product right now; sizes are a simple choice.)*
 - [ ] Custom or personalized items (details TBD with the owner).
-- [ ] Sorting and more filters on the shop page (price, newest, in stock only, search).
+- [x] Sorting and more filters on the shop page (price, newest, in stock only, search).
+- [ ] Price range filter, if the catalog grows enough to need it.
 
 ### Images
 - [ ] Replace the generated placeholder art with real product photos.
@@ -55,14 +57,16 @@ Tick items off as we go.
 
 ### Emails and notifications
 - [ ] Production email: either a Gmail "App Password" (free and simple), or Resend/Postmark with the shop's own domain (better deliverability, needs SPF/DKIM DNS records).
-- [ ] Email the customer when their order status changes (e.g. "Ready for pick-up").
+- [x] Email the customer when their order status changes: Ready for pick-up and Cancelled, each switchable in Shop settings.
+- [ ] Once payments exist, update the cancellation email (it currently says "No payment was taken") and think about refunds.
 - [ ] Optional: text message alerts.
 
 ### Owner dashboard
 - [ ] Manage staff logins in the dashboard. *(Today: `npm run create-user`.)*
 - [ ] Finer role permissions for employees. *(Today the only restriction is that employees can't delete products.)*
 - [ ] Password reset ("forgot password").
-- [ ] Edit shop info (hours, address, notes) from the dashboard instead of a code file.
+- [x] Edit shop info (hours, address, notes) from the dashboard instead of a code file.
+- [ ] Holiday or special closing hours (one-off dates) on top of the weekly hours.
 - [ ] Sales reports and simple analytics.
 
 ### Hosting and launch
@@ -78,6 +82,7 @@ Tick items off as we go.
 ### Tech upkeep
 - [ ] Upgrade Node to 22.22+ (or 24 LTS), then Angular and NgRx to v22. *(We're on Angular 21 because this PC has Node 22.14.)*
 - [ ] Turn the smoke tests in `tests/` into a proper automated test suite and run them in CI.
+- [ ] Test employee permissions (can't delete products or save shop settings). The tests only log in as the admin today.
 - [ ] Order confirmation page after a refresh. *(Details show only right after ordering; the order number always shows.)*
 - [ ] Accessibility review (keyboard and screen reader pass).
 - [ ] Consider self-hosting the fonts instead of loading them from Google Fonts.

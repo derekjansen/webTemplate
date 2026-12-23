@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CATEGORY_SLUGS } from '../models/Product.js';
 import { ORDER_STATUSES } from '../models/Order.js';
+import { DAYS } from '../config/shop.js';
 
 /** Shared input schemas. Everything coming from a browser goes through one of these. */
 
@@ -99,6 +100,56 @@ export const statusChangeSchema = z
   .strict();
 
 export const staffNotesSchema = z.object({ staffNotes: text(2000) }).strict();
+
+// ---------- Shop settings ----------
+
+/** "9:00 AM" style time, or null for closed. Empty string counts as null. */
+const time = z
+  .union([z.string().trim(), z.null()])
+  .transform((v) => v || null)
+  .pipe(
+    z
+      .string()
+      .regex(/^(1[0-2]|[1-9]):[0-5]\d (AM|PM)$/, 'Use a time like 9:00 AM')
+      .nullable(),
+  );
+
+/** Empty, or an http(s) link. Blocks javascript: and other schemes in links shown on the site. */
+const optionalLink = text(300).refine((s) => s === '' || /^https?:\/\/[^\s<>"']+$/i.test(s), 'Must be a full link starting with https://');
+
+const optionalEmail = text(200).pipe(z.union([z.literal(''), z.email('Enter a valid email')]));
+
+export const shopSettingsSchema = z
+  .object({
+    name: text(80).pipe(z.string().min(2, 'Shop name is required')),
+    tagline: text(160),
+    about: text(2000),
+    address: z
+      .object({
+        line1: text(120),
+        line2: text(120),
+        city: text(60),
+        state: text(40),
+        zip: text(20),
+      })
+      .strict(),
+    phone: text(40),
+    email: optionalEmail,
+    social: z.object({ instagram: optionalLink, facebook: optionalLink }).strict(),
+    hours: z
+      .array(
+        z
+          .object({ day: z.enum(DAYS), open: time, close: time })
+          .strict()
+          .refine((h) => (h.open === null) === (h.close === null), 'Set both opening and closing times, or mark the day closed'),
+      )
+      .length(7)
+      .refine((list) => list.every((h, i) => h.day === DAYS[i]), 'Hours must list Monday to Sunday in order'),
+    pickupNote: text(500),
+    paymentNote: text(500),
+    notifications: z.object({ orderReady: z.boolean(), orderCancelled: z.boolean() }).strict(),
+  })
+  .strict();
 
 export function slugify(s: string): string {
   return s

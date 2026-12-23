@@ -39,6 +39,32 @@ await page.waitForURL('**/shop?category=ornaments');
 check('shop: ornaments filter', (await page.locator('app-product-card').count()) === 7);
 await page.screenshot({ path: `${OUT}/02-shop-ornaments.png` });
 
+// Search, sort and in-stock filter (all in the URL)
+const catalog = await (await fetch(BASE + '/api/products')).json();
+const cardCount = () => page.locator('app-product-card').count();
+await page.goto(BASE + '/shop');
+await page.waitForSelector('app-product-card');
+await page.fill('.search input', 'ginkgo');
+await page.waitForURL('**/shop?q=ginkgo');
+const ginkgoExpected = catalog.filter((p) => (p.name + ' ' + p.description).toLowerCase().includes('ginkgo')).length;
+check('shop: search', ginkgoExpected > 0 && (await cardCount()) === ginkgoExpected, `${await cardCount()} vs ${ginkgoExpected}`);
+await page.selectOption('select.sort', 'price-asc');
+await page.waitForURL('**sort=price-asc**');
+const prices = (await page.locator('app-product-card .price').allTextContents()).map((t) => Number(t.replace(/[^0-9.]/g, '')));
+check('shop: sort price low to high (search kept)', prices.length === ginkgoExpected && prices.every((p, i) => i === 0 || prices[i - 1] <= p), prices.join(','));
+await page.goto(BASE + '/shop?instock=1');
+await page.waitForSelector('app-product-card');
+check('shop: in stock only', (await cardCount()) === catalog.filter((p) => p.stock > 0).length);
+await page.fill('.search input', 'zzzznothing');
+await page.waitForSelector('text=Nothing matches');
+await page.click('.empty >> text=Clear filters');
+await page.waitForFunction(() => document.querySelectorAll('app-product-card').length === 30);
+check('shop: clear filters', (await page.inputValue('.search input')) === '' && !page.url().includes('instock'));
+await page.goto(BASE + '/shop?q=fern&sort=name&category=clothing');
+await page.waitForSelector('app-product-card');
+check('shop: filters restored from a link', (await page.inputValue('.search input')) === 'fern' && (await page.inputValue('select.sort')) === 'name');
+await page.screenshot({ path: `${OUT}/02b-shop-search.png` });
+
 await page.goto(BASE + '/shop/fern-frond-tee');
 await page.waitForSelector('h1:has-text("Fern Frond Tee")');
 check('product: title in tab', (await page.title()).startsWith('Fern Frond Tee'));
@@ -141,6 +167,27 @@ await page.goto(BASE + '/admin/products/new');
 await page.waitForSelector('#name');
 await page.screenshot({ path: `${OUT}/12-product-new.png`, fullPage: true });
 
+// Shop settings: change the tagline, see it on the site, put it back.
+await page.click('nav >> text=Shop settings');
+await page.waitForSelector('#tagline');
+await page.waitForFunction(() => document.querySelector('#tagline').value.length > 0);
+check('settings: 7 days of hours', (await page.locator('.day').count()) === 7);
+check('settings: save disabled until changed', await page.isDisabled('button:has-text("No changes")'));
+const oldTagline = await page.inputValue('#tagline');
+await page.fill('#tagline', 'E2E tagline check');
+await page.click('button:has-text("Save settings")');
+await page.waitForSelector('.toast:has-text("Shop settings saved")');
+await page.screenshot({ path: `${OUT}/12b-settings.png`, fullPage: true });
+await page.goto(BASE + '/');
+await page.waitForSelector('.lead');
+check('settings: tagline live on home page', (await page.textContent('.lead'))?.includes('E2E tagline check'));
+await page.goto(BASE + '/admin/settings');
+await page.waitForFunction(() => document.querySelector('#tagline')?.value === 'E2E tagline check');
+await page.fill('#tagline', oldTagline);
+await page.click('button:has-text("Save settings")');
+await page.waitForSelector('.toast:has-text("Shop settings saved")');
+check('settings: restored', (await (await fetch(BASE + '/api/site')).json()).tagline === oldTagline);
+
 // Logout
 await page.goto(BASE + '/admin');
 await page.click('button:has-text("Log out")');
@@ -155,7 +202,7 @@ await mp.goto(BASE + '/');
 await mp.waitForSelector('app-product-card');
 await mp.screenshot({ path: `${OUT}/13-home-mobile.png`, fullPage: true });
 await mp.click('.menu-btn');
-check('mobile: menu opens', await mp.isVisible('.open .nav'));
+check('mobile: menu opens', !!(await mp.waitForSelector('.open .nav', { timeout: 3000 }).catch(() => null)));
 await mp.screenshot({ path: `${OUT}/14-mobile-menu.png` });
 await mp.goto(BASE + '/shop/daisy-leather-clutch');
 await mp.waitForSelector('h1');

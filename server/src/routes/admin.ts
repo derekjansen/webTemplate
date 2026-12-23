@@ -11,7 +11,16 @@ import { validateBody } from '../middleware/validate.js';
 import { ORDER_STATUSES, OrderModel, type OrderStatus } from '../models/Order.js';
 import { ProductModel } from '../models/Product.js';
 import { changeOrderStatus } from '../services/orderService.js';
-import { objectId, productInputSchema, productPatchSchema, slugify, staffNotesSchema, statusChangeSchema } from './schemas.js';
+import { getShopSettings, saveShopSettings } from '../services/settings.js';
+import {
+  objectId,
+  productInputSchema,
+  productPatchSchema,
+  shopSettingsSchema,
+  slugify,
+  staffNotesSchema,
+  statusChangeSchema,
+} from './schemas.js';
 
 /** Everything under /api/admin requires a logged in staff member. */
 export const adminRouter = Router();
@@ -145,4 +154,15 @@ adminRouter.post('/uploads', upload.array('images', 10), (req, res) => {
   const files = (req.files as Express.Multer.File[] | undefined) ?? [];
   if (files.length === 0) throw new HttpError(400, 'No images received');
   res.status(201).json({ urls: files.map((f) => `/media/uploads/${path.basename(f.filename)}`) });
+});
+
+// ---------- Shop settings (name, address, hours, notes, notification switches) ----------
+
+adminRouter.get('/settings', async (_req, res) => {
+  res.json(await getShopSettings());
+});
+
+/** Owner/admin only. The whole settings object is sent and replaced each time. */
+adminRouter.put('/settings', requireRole('admin'), validateBody(shopSettingsSchema), async (req, res) => {
+  res.json(await saveShopSettings(req.body, req.user!.email));
 });

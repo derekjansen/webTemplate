@@ -4,10 +4,11 @@ import { Actions, createEffect, ofType } from '@ngrx/effects';
 import { createActionGroup, createFeature, createReducer, emptyProps, on, props } from '@ngrx/store';
 import { catchError, concatMap, exhaustMap, map, mergeMap, of, switchMap, tap } from 'rxjs';
 import { ApiService, apiError } from '../core/api.service';
-import type { DashboardSummary, Order, OrderRow, OrderStatus, Product, ProductInput } from '../core/models';
+import type { DashboardSummary, Order, OrderRow, OrderStatus, Product, ProductInput, ShopSettings } from '../core/models';
 import { ProductActions } from './products.state';
+import { SiteActions } from './site.state';
 
-/** Owner / employee dashboard: orders, summary counts and product management. */
+/** Owner / employee dashboard: orders, summary counts, product management and shop settings. */
 
 export const AdminActions = createActionGroup({
   source: 'Admin',
@@ -30,6 +31,11 @@ export const AdminActions = createActionGroup({
     'Delete Product': props<{ id: string }>(),
     'Product Deleted': props<{ id: string }>(),
 
+    'Load Settings': emptyProps(),
+    'Settings Loaded': props<{ settings: ShopSettings }>(),
+    'Save Settings': props<{ settings: ShopSettings }>(),
+    'Settings Saved': props<{ settings: ShopSettings }>(),
+
     Failure: props<{ error: string }>(),
     'Dismiss Notice': emptyProps(),
   },
@@ -44,6 +50,8 @@ interface AdminState {
   orderLoading: boolean;
   products: Product[];
   productsLoading: boolean;
+  settings: ShopSettings | null;
+  settingsLoading: boolean;
   saving: boolean;
   notice: { text: string; kind: 'ok' | 'error' } | null;
 }
@@ -57,6 +65,8 @@ const initialState: AdminState = {
   orderLoading: false,
   products: [],
   productsLoading: false,
+  settings: null,
+  settingsLoading: false,
   saving: false,
   notice: null,
 };
@@ -70,7 +80,7 @@ export const adminFeature = createFeature({
     on(AdminActions.ordersLoaded, (s, { orders }) => ({ ...s, orders, ordersLoading: false })),
     on(AdminActions.loadOrder, (s, { id }) => ({ ...s, orderLoading: true, order: s.order?._id === id ? s.order : null })),
     on(AdminActions.orderLoaded, (s, { order }) => ({ ...s, order, orderLoading: false })),
-    on(AdminActions.changeStatus, AdminActions.saveStaffNotes, AdminActions.saveProduct, AdminActions.deleteProduct, (s) => ({
+    on(AdminActions.changeStatus, AdminActions.saveStaffNotes, AdminActions.saveProduct, AdminActions.deleteProduct, AdminActions.saveSettings, (s) => ({
       ...s,
       saving: true,
     })),
@@ -95,9 +105,18 @@ export const adminFeature = createFeature({
       products: s.products.filter((p) => p._id !== id),
       notice: { text: 'Product deleted', kind: 'ok' as const },
     })),
+    on(AdminActions.loadSettings, (s) => ({ ...s, settingsLoading: true })),
+    on(AdminActions.settingsLoaded, (s, { settings }) => ({ ...s, settings, settingsLoading: false })),
+    on(AdminActions.settingsSaved, (s, { settings }) => ({
+      ...s,
+      settings,
+      saving: false,
+      notice: { text: 'Shop settings saved. The website is updated.', kind: 'ok' as const },
+    })),
     on(AdminActions.failure, (s, { error }) => ({
       ...s,
       saving: false,
+      settingsLoading: false,
       ordersLoading: false,
       orderLoading: false,
       productsLoading: false,
@@ -229,6 +248,44 @@ export const deleteProduct = createEffect(
   { functional: true },
 );
 
+export const loadSettings = createEffect(
+  (actions$ = inject(Actions), api = inject(ApiService)) =>
+    actions$.pipe(
+      ofType(AdminActions.loadSettings),
+      exhaustMap(() => api.shopSettings().pipe(map((settings) => AdminActions.settingsLoaded({ settings })), catchError(fail))),
+    ),
+  { functional: true },
+);
+
+export const saveSettings = createEffect(
+  (actions$ = inject(Actions), api = inject(ApiService)) =>
+    actions$.pipe(
+      ofType(AdminActions.saveSettings),
+      concatMap(({ settings }) =>
+        api.saveShopSettings(settings).pipe(
+          map((saved) => AdminActions.settingsSaved({ settings: saved })),
+          catchError((err) => {
+            // Show the first field problem too, since the server checks a few things the form doesn't.
+            const { message, fields } = apiError(err);
+            const first = Object.entries(fields).find(([, m]) => m);
+            return of(AdminActions.failure({ error: first ? `${message} (${first[0]}: ${first[1]})` : message }));
+          }),
+        ),
+      ),
+    ),
+  { functional: true },
+);
+
+/** The public header, footer and home page read shop info from the site state: reload it after a save. */
+export const refreshSite = createEffect(
+  (actions$ = inject(Actions)) =>
+    actions$.pipe(
+      ofType(AdminActions.settingsSaved),
+      map(() => SiteActions.load()),
+    ),
+  { functional: true },
+);
+
 export const adminEffects = {
   loadSummary,
   loadOrders,
@@ -240,4 +297,7 @@ export const adminEffects = {
   afterProductSaved,
   refreshCatalog,
   deleteProduct,
+  loadSettings,
+  saveSettings,
+  refreshSite,
 };

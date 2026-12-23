@@ -4,7 +4,8 @@ import { HttpError } from '../middleware/errors.js';
 import { OrderModel, nextOrderNumber, STATUS_TRANSITIONS, type OrderStatus } from '../models/Order.js';
 import { ProductModel } from '../models/Product.js';
 import { sendMail } from './email.js';
-import { customerConfirmationEmail, ownerAlertEmail } from './emailTemplates.js';
+import { customerConfirmationEmail, orderCancelledEmail, orderReadyEmail, ownerAlertEmail } from './emailTemplates.js';
+import { getShopSettings } from './settings.js';
 
 export interface OrderRequestInput {
   customer: { name: string; email: string; phone: string };
@@ -92,7 +93,7 @@ export async function createOrderRequest(input: OrderRequestInput) {
     });
 
     // Emails go out in the background: a mail problem should never lose an order.
-    void sendOrderEmails(order.toObject());
+    sendOrderEmails(order.toObject()).catch((e) => console.error('[email] failed to send order emails', e));
     return order;
   } catch (err) {
     await release();
@@ -101,8 +102,9 @@ export async function createOrderRequest(input: OrderRequestInput) {
 }
 
 async function sendOrderEmails(order: Parameters<typeof customerConfirmationEmail>[0]) {
-  const toCustomer = customerConfirmationEmail(order);
-  const toOwner = ownerAlertEmail(order);
+  const shop = await getShopSettings();
+  const toCustomer = customerConfirmationEmail(order, shop);
+  const toOwner = ownerAlertEmail(order, shop);
   const results = await Promise.allSettled([
     sendMail({ to: order.customer.email, ...toCustomer }),
     sendMail({ to: env.orderAlertEmails, replyTo: order.customer.email, ...toOwner }),
@@ -124,8 +126,22 @@ export async function changeOrderStatus(orderId: string, status: OrderStatus, by
       order.items.map((i) => ProductModel.updateOne({ _id: i.product }, { $inc: { stock: i.quantity } })),
     );
   }
+  // Optional customer email, switched on or off by the owner in Shop settings.
+  const shop = await getShopSettings();
+  const template =
+    status === 'ready' && shop.notifications.orderReady
+      ? orderReadyEmail
+      : status === 'cancelled' && shop.notifications.orderCancelled
+        ? orderCancelledEmail
+        : null;
+
   order.status = status;
-  order.statusHistory.push({ status, by, note, at: new Date() });
+  order.statusHistory.push({ status, by, note, at: new Date(), customerEmailed: Boolean(template) });
   await order.save();
+
+  if (template) {
+    const mail = template(order.toObject(), shop);
+    sendMail({ to: order.customer.email, ...mail }).catch((e) => console.error('[email] failed to send status email', e));
+  }
   return order;
 }

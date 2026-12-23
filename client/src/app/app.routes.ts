@@ -21,6 +21,7 @@ export const routes: Routes = [
       { path: 'products', title: 'Products', loadComponent: () => import('./admin/products.page').then((m) => m.ProductsPage) },
       { path: 'products/new', title: 'New product', loadComponent: () => import('./admin/product-edit.page').then((m) => m.ProductEditPage) },
       { path: 'products/:id', title: 'Edit product', loadComponent: () => import('./admin/product-edit.page').then((m) => m.ProductEditPage) },
+      { path: 'settings', title: 'Shop settings', loadComponent: () => import('./admin/settings.page').then((m) => m.SettingsPage) },
     ],
   },
 

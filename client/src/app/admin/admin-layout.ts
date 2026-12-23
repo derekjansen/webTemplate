@@ -24,6 +24,7 @@ import { AuthActions, authFeature } from '../state/auth.state';
             }
           </a>
           <a routerLink="/admin/products" routerLinkActive="active"><span class="ico">❖</span>Products</a>
+          <a routerLink="/admin/settings" routerLinkActive="active"><span class="ico">⚙</span>Shop settings</a>
           <a href="/" target="_blank" rel="noopener"><span class="ico">↗</span>View website</a>
         </nav>
         <div class="user">

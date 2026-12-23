@@ -15,8 +15,12 @@ import { siteFeature } from '../state/site.state';
             <div class="row"><app-logo [size]="40" /><strong>{{ s.name }}</strong></div>
             <p>{{ s.tagline }}</p>
             <div class="social">
-              <a [href]="s.social.instagram" target="_blank" rel="noopener noreferrer">Instagram</a>
-              <a [href]="s.social.facebook" target="_blank" rel="noopener noreferrer">Facebook</a>
+              @if (s.social.instagram) {
+                <a [href]="s.social.instagram" target="_blank" rel="noopener noreferrer">Instagram</a>
+              }
+              @if (s.social.facebook) {
+                <a [href]="s.social.facebook" target="_blank" rel="noopener noreferrer">Facebook</a>
+              }
             </div>
           </div>
           <div>
@@ -26,9 +30,16 @@ import { siteFeature } from '../state/site.state';
               @if (s.address.line2) {
                 {{ s.address.line2 }}<br />
               }
-              {{ s.address.city }}, {{ s.address.state }} {{ s.address.zip }}
+              {{ s.address.city }}{{ s.address.city && (s.address.state || s.address.zip) ? ',' : '' }} {{ s.address.state }} {{ s.address.zip }}
             </p>
-            <p><a [href]="'tel:' + s.phone">{{ s.phone }}</a><br /><a [href]="'mailto:' + s.email">{{ s.email }}</a></p>
+            <p>
+              @if (s.phone) {
+                <a [href]="'tel:' + s.phone">{{ s.phone }}</a><br />
+              }
+              @if (s.email) {
+                <a [href]="'mailto:' + s.email">{{ s.email }}</a>
+              }
+            </p>
           </div>
           <div>
             <h4>Hours</h4>
