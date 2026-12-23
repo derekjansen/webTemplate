@@ -136,3 +136,23 @@ Before each new step, check `REVIEW.md` (if it exists) and address anything unre
 - I couldn't test production mode end to end because it requires a real `MONGODB_URI` (Atlas). The server compiles, and the env checks that refuse unsafe production configs are in place.
 
 **Open questions:** all collected in `TODO.md` (the "Questions for the owner" section).
+
+## Step 5: Fix, quick stock edit wiped product images (reported by user)
+
+**Goal:** Changing a product's stock from the admin products list made its photos disappear on the shop.
+
+**Cause:** `productPatchSchema` was `productInputSchema.partial()`. In zod 4, `.partial()` keeps `.default()`s, so a PATCH body of `{ stock: 5 }` parsed to `{ stock: 5, images: [], description: '', sizes: [], featured: false, active: true }`. That erased images, description and sizes, cleared "featured" and unhid hidden products. The full edit form sends every field, so it never showed the bug; the quick stock edit (and the show/hide toggle) send one field.
+
+**Changes:**
+- `server/src/routes/schemas.ts`: product fields are now defined once with no defaults. The create schema adds the defaults; the patch schema is a plain `.partial()` of the default-free fields.
+- `tests/api-smoke.mjs`: the test product is now created with description, sizes and featured, and a new check makes sure a stock-only PATCH leaves every other field alone (including `active: false`).
+- Local dev DB: restored images, description, sizes and featured from the seed data for the two products that were damaged (`fern-frond-tee`, `fern-leather-crossbody`). Their stock was kept. This was a one-off script, not committed.
+
+**Tests:**
+- `npx tsc --noEmit` (server): OK
+- `npx tsx` parse check: `productPatchSchema.parse({stock:5})` gives `{ stock: 5 }`; the create schema still fills in defaults.
+- `npm run test:api`: 49 passed, 0 failed (new check included)
+- `npm run test:e2e`: 30 passed, 0 failed
+- `GET /api/products/fern-frond-tee`: its 3 images are back
+
+**Open questions/assumptions:** none.

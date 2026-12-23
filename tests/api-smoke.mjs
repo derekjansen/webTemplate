@@ -97,13 +97,16 @@ check('cancelled is final', (await call('PATCH', `/api/admin/orders/${orderId}/s
 check('staff notes', (await call('PATCH', `/api/admin/orders/${orderId}/notes`, { staffNotes: 'called customer' }, cookie)).data?.staffNotes === 'called customer');
 
 // --- Products admin ---
-const created = await call('POST', '/api/admin/products', { name: 'Test Product', category: 'home', price: 1234, stock: 3, images: ['/media/products/fern-frond-tee-1.svg'] }, cookie);
+const created = await call('POST', '/api/admin/products', { name: 'Test Product', category: 'home', price: 1234, stock: 3, images: ['/media/products/fern-frond-tee-1.svg'], description: 'Keep me', sizes: ['S', 'M'], featured: true }, cookie);
 check('create product (auto slug)', created.status === 201 && created.data.slug === 'test-product', JSON.stringify(created.data));
 check('external image url rejected', (await call('POST', '/api/admin/products', { name: 'X1', category: 'home', price: 1, stock: 1, images: ['https://evil.com/x.png'] }, cookie)).status === 400);
 check('duplicate slug -> 409', (await call('POST', '/api/admin/products', { name: 'Test Product', category: 'home', price: 1, stock: 1 }, cookie)).status === 409);
 const patched = await call('PATCH', `/api/admin/products/${created.data._id}`, { active: false, stock: 9 }, cookie);
 check('patch product', patched.data?.active === false && patched.data.stock === 9);
 check('inactive hidden from shop', (await call('GET', '/api/products/test-product')).status === 404);
+// Regression: a stock-only update must not reset images, description, sizes, featured or active to defaults.
+const stockOnly = (await call('PATCH', `/api/admin/products/${created.data._id}`, { stock: 4 }, cookie)).data;
+check('stock-only patch keeps other fields', stockOnly?.stock === 4 && stockOnly.images.length === 1 && stockOnly.description === 'Keep me' && stockOnly.sizes.length === 2 && stockOnly.featured === true && stockOnly.active === false, JSON.stringify(stockOnly));
 const form = new FormData();
 form.append('images', new Blob(['<svg onload=alert(1)></svg>'], { type: 'image/svg+xml' }), 'x.svg');
 const up = await fetch(BASE + '/api/admin/uploads', { method: 'POST', body: form, headers: { cookie } });

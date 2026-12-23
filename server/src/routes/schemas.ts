@@ -56,29 +56,40 @@ const mediaPath = z
   .regex(/^\/media\/[a-zA-Z0-9/_.-]+$/, 'Images must be uploaded through the dashboard')
   .refine((s) => !s.includes('..'), 'Invalid image path');
 
+// Product fields with no defaults. Defaults belong only on create: on a partial
+// update an omitted field must stay omitted, or it would overwrite saved data.
+const productFields = {
+  name: text(120).pipe(z.string().min(2)),
+  slug: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .max(140)
+    .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and dashes')
+    .optional()
+    .or(z.literal('')),
+  category: z.enum(CATEGORY_SLUGS),
+  description: text(5000),
+  price: z.number().int('Price is in cents').min(0).max(10_000_00),
+  images: z.array(mediaPath).max(12),
+  stock: z.number().int().min(0).max(100_000),
+  sizes: z.array(text(20).pipe(z.string().min(1))).max(12),
+  featured: z.boolean(),
+  active: z.boolean(),
+};
+
 export const productInputSchema = z
   .object({
-    name: text(120).pipe(z.string().min(2)),
-    slug: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .max(140)
-      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and dashes')
-      .optional()
-      .or(z.literal('')),
-    category: z.enum(CATEGORY_SLUGS),
-    description: text(5000).default(''),
-    price: z.number().int('Price is in cents').min(0).max(10_000_00),
-    images: z.array(mediaPath).max(12).default([]),
-    stock: z.number().int().min(0).max(100_000),
-    sizes: z.array(text(20).pipe(z.string().min(1))).max(12).default([]),
-    featured: z.boolean().default(false),
-    active: z.boolean().default(true),
+    ...productFields,
+    description: productFields.description.default(''),
+    images: productFields.images.default([]),
+    sizes: productFields.sizes.default([]),
+    featured: productFields.featured.default(false),
+    active: productFields.active.default(true),
   })
   .strict();
 
-export const productPatchSchema = productInputSchema.partial().strict();
+export const productPatchSchema = z.object(productFields).partial().strict();
 
 export const statusChangeSchema = z
   .object({
