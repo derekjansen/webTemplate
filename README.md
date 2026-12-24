@@ -35,8 +35,8 @@ Settings live in `server/.env` (copied from `server/.env.example`).
 | `npm run seed:reset` | Delete all products and re-add the placeholders (stop the dev server first) |
 | `npm run images` | Regenerate the placeholder product images |
 | `npm run create-user -- --email x@y.com --name "Name" --role admin --password "long password"` | Create or update a staff login (`admin` or `employee`) |
-| `npm run test:api` | API smoke test (48 checks; needs `npm run dev` running) |
-| `npm run test:e2e` | Browser test using Microsoft Edge (30 checks plus screenshots in `tests/screenshots`) |
+| `npm run test:api` | API smoke test (65 checks; needs `npm run dev` running) |
+| `npm run test:e2e` | Browser test using Microsoft Edge (39 checks plus screenshots in `tests/screenshots`) |
 
 > The tests create real orders in the dev database. That's fine for development; reset with `npm run seed:reset` (products only) or delete `server/.data/` to start completely fresh.
 
